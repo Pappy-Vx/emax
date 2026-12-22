@@ -109,7 +109,10 @@ function DashShellInner({ children }) {
         .then((raw) => setNotifications(raw.map(mapNotif)))
         .catch(() => {});
     } catch (err) {
-      notify(err.message || 'Could not submit errand request.', 'error');
+      // Booking-rule errors (plan paused, ended or used up) arrive as JSON { code, message }.
+      let msg = err.message || 'Could not submit errand request.';
+      try { msg = JSON.parse(msg).message || msg; } catch { /* plain message */ }
+      notify(msg, 'error');
     }
   };
 

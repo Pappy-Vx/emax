@@ -277,10 +277,26 @@ export class ErrandsService {
   private async assertCanCreateErrand(userId: string): Promise<void> {
     const now = new Date();
 
-    const sub = await this.subRepo.findOne({
+    const paused = await this.subRepo.findOne({ where: { userId, status: SubscriptionStatus.PAUSED } });
+    if (paused) {
+      throw new ForbiddenException(
+        JSON.stringify({
+          code:    'SUBSCRIPTION_PAUSED',
+          message: 'Your plan is paused. Resume it from your subscription page to book errands again.',
+        }),
+      );
+    }
+
+    const found = await this.subRepo.findOne({
       where:  { userId, status: SubscriptionStatus.ACTIVE },
       order:  { createdAt: 'DESC' },
     });
+
+    // A plan only covers errands until its period ends — never trust the status alone, the daily
+    // expiry job may not have run yet. Stripe plans get 2 days for the renewal webhook to land.
+    const graceMs = found?.stripeSubscriptionId ? 2 * 86_400_000 : 0;
+    const sub = found && found.currentPeriodEnd.getTime() + graceMs > now.getTime() ? found : null;
+    const lapsedOn = found && !sub ? found.currentPeriodEnd : null;
 
     if (sub) {
       const plan = PLAN_MAP.get(sub.planId);
@@ -321,7 +337,9 @@ export class ErrandsService {
       throw new ForbiddenException(
         JSON.stringify({
           code:    'NO_SUBSCRIPTION',
-          message: 'An active subscription or a single errand purchase is required to create an errand.',
+          message: lapsedOn
+            ? `Your plan ended on ${lapsedOn.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/Indiana/Indianapolis' })}. Renew your plan or buy a single errand to book.`
+            : 'An active subscription or a single errand purchase is required to create an errand.',
         }),
       );
     }

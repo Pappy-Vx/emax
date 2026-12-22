@@ -19,6 +19,7 @@ import { SubscriptionModule } from './subscription/subscription.module';
 import { CheckoutModule } from './checkout/checkout.module';
 import { OpsModule } from './ops/ops.module';
 import { RunnerModule } from './runner/runner.module';
+import { CronModule } from './cron/cron.module';
 import { DbUtcSessionService } from './common/database/db-utc-session.service';
 
 @Module({
@@ -60,6 +61,7 @@ import { DbUtcSessionService } from './common/database/db-utc-session.service';
     CheckoutModule,
     OpsModule,
     RunnerModule,
+    CronModule,
     FeatureFlagsModule,
     MailModule,
     NotificationModule,

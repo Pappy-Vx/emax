@@ -70,9 +70,12 @@ export class NotificationsService {
     // Attempt delivery
     try {
       if (channel === NotificationChannel.EMAIL) {
-        const trackUrl = typeof payload.metadata?.trackUrl === 'string' ? payload.metadata.trackUrl : null;
-        const cta = trackUrl
-          ? `<p style="margin:24px 0 0;"><a href="${trackUrl}" style="display:inline-block;padding:12px 24px;background:#fdbd2a;color:#1c2a43;font-weight:700;text-decoration:none;border-radius:8px;">Track your errand</a></p>`
+        const meta = payload.metadata ?? {};
+        const trackUrl = typeof meta.trackUrl === 'string' ? meta.trackUrl : null;
+        const ctaUrl = trackUrl ?? (typeof meta.actionUrl === 'string' ? meta.actionUrl : null);
+        const ctaLabel = trackUrl ? 'Track your errand' : (typeof meta.actionLabel === 'string' ? meta.actionLabel : 'Open your dashboard');
+        const cta = ctaUrl
+          ? `<p style="margin:24px 0 0;"><a href="${ctaUrl}" style="display:inline-block;padding:12px 24px;background:#fdbd2a;color:#1c2a43;font-weight:700;text-decoration:none;border-radius:8px;">${ctaLabel}</a></p>`
           : '';
         await this.mailService.send({
           to:      payload.recipientEmail,

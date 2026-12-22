@@ -2,7 +2,7 @@ import {
   Injectable, BadRequestException, ForbiddenException, NotFoundException, Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, LessThanOrEqual, IsNull, In } from 'typeorm';
+import { Repository, LessThanOrEqual, IsNull, In, Between } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Subscription, BillingCycle, SubscriptionStatus } from './entities/subscription.entity';
 import { Payment, PaymentStatus } from '../payment/entities/payment.entity';
@@ -72,14 +72,55 @@ export class SubscriptionService {
 
   async findActive(userId: string): Promise<Subscription | null> {
     // Paused and past-due (card failed, Stripe retrying) are still live subscriptions.
-    return this.subRepo.findOne({
+    const sub = await this.subRepo.findOne({
       where: [
         { userId, status: SubscriptionStatus.ACTIVE },
         { userId, status: SubscriptionStatus.PAUSED },
         { userId, status: SubscriptionStatus.PAST_DUE },
       ],
+      relations: ['user'],
       order: { createdAt: 'DESC' },
     });
+    // Don't wait for the daily job: a pre-Stripe plan whose period is over ends the moment it's looked up.
+    if (sub && this.isLapsedLegacy(sub)) {
+      await this.endLegacySubscription(sub);
+      return null;
+    }
+    return sub;
+  }
+
+  private isLapsedLegacy(sub: Subscription): boolean {
+    return !sub.stripeSubscriptionId
+      && sub.status === SubscriptionStatus.ACTIVE
+      && sub.currentPeriodEnd.getTime() <= Date.now();
+  }
+
+  /** Pre-Stripe subscriptions have no card on file, so at period end they end instead of renewing for free. */
+  private async endLegacySubscription(sub: Subscription): Promise<void> {
+    const result = await this.subRepo.update(
+      { id: sub.id, status: SubscriptionStatus.ACTIVE },
+      { status: SubscriptionStatus.CANCELLED },
+    );
+    if (!result.affected) return; // already ended by a concurrent request or job
+    await this.usersService.updatePlan(sub.userId, null);
+    const user = sub.user ?? await this.usersService.findById(sub.userId);
+    this.events.emit(NOTIFY.SUBSCRIPTION_CANCELLED, {
+      userId:         sub.userId,
+      recipientEmail: user.email,
+      type:           NotificationType.SUBSCRIPTION_CANCELLED,
+      title:          'Your plan has ended',
+      body:           `Your ${PLAN_MAP.get(sub.planId)?.name ?? sub.planId} plan ended on ${this.fmtDate(sub.currentPeriodEnd)}. Choose a plan in your dashboard to keep booking errands.`,
+      metadata:       { planId: sub.planId, actionUrl: this.dashboardUrl('/subscription'), actionLabel: 'Choose a plan' },
+    });
+    this.logger.log(`Ended pre-Stripe subscription ${sub.id} for ${user.email} (period ended ${sub.currentPeriodEnd.toISOString()})`);
+  }
+
+  private fmtDate(d: Date): string {
+    return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/Indiana/Indianapolis' });
+  }
+
+  private dashboardUrl(path = ''): string {
+    return `${process.env.FRONTEND_URL ?? 'https://emaxerrands.com'}/dashboard${path}`;
   }
 
   findByStripeId(stripeSubscriptionId: string): Promise<Subscription | null> {
@@ -375,10 +416,25 @@ export class SubscriptionService {
 
   // ── Auto-renewal (called by scheduler) ─────────────────────────
 
+  private renewalsRunning = false;
+
   async processRenewals(): Promise<void> {
+    // The scheduler, the cPanel cron endpoint and the startup catch-up can overlap — run one at a time.
+    if (this.renewalsRunning) return;
+    this.renewalsRunning = true;
+    try {
+      await this.runRenewals();
+    } finally {
+      this.renewalsRunning = false;
+    }
+  }
+
+  private async runRenewals(): Promise<void> {
+    const now = new Date();
+
     // Auto-resume any subscriptions whose 30-day pause has elapsed
     const paused = await this.subRepo.find({
-      where: { status: SubscriptionStatus.PAUSED, resumeAt: LessThanOrEqual(new Date()) },
+      where: { status: SubscriptionStatus.PAUSED, resumeAt: LessThanOrEqual(now) },
       relations: ['user'],
     });
     for (const sub of paused) {
@@ -386,75 +442,43 @@ export class SubscriptionService {
       this.logger.log(`Auto-resumed subscription ${sub.id} for ${sub.user?.email}`);
     }
 
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-
-    const expiring = await this.subRepo.find({
-      where: {
-        status:           SubscriptionStatus.ACTIVE,
-        currentPeriodEnd: LessThanOrEqual(tomorrow),
-      },
+    // End pre-Stripe plans whose period is over. Stripe plans renew themselves (webhooks update them).
+    const lapsed = await this.subRepo.find({
+      where: { status: SubscriptionStatus.ACTIVE, stripeSubscriptionId: IsNull(), currentPeriodEnd: LessThanOrEqual(now) },
       relations: ['user'],
     });
+    for (const sub of lapsed) await this.endLegacySubscription(sub);
 
-    for (const sub of expiring) {
-      // Stripe renews (and charges) these itself; our row is updated from its webhooks.
-      if (sub.stripeSubscriptionId) continue;
-
-      // Subscriptions from before Stripe have no card on file, so they end rather than renew for free.
-      await this.subRepo.update(sub.id, { status: SubscriptionStatus.CANCELLED });
-      await this.usersService.updatePlan(sub.userId, null);
-      this.events.emit(NOTIFY.SUBSCRIPTION_CANCELLED, {
-        userId:         sub.userId,
-        recipientEmail: sub.user.email,
-        type:           NotificationType.SUBSCRIPTION_CANCELLED,
-        title:          'Subscription ended',
-        body:           `Your ${PLAN_MAP.get(sub.planId)?.name ?? sub.planId} plan has ended. Choose a plan in your dashboard to keep booking errands.`,
-        metadata:       { planId: sub.planId },
-      });
-      this.logger.log(`Ended pre-Stripe subscription ${sub.id} for ${sub.user?.email}`);
-    }
-
-    // ── Expiry warning (no auto-renew, expires within 3 days) ─────
-    // Uses renewalReminderSentAt to send exactly once per cycle.
-    const in3days = new Date();
+    // ── Reminders: once per cycle, only for periods that end in the next 3 days ──
+    const in3days = new Date(now);
     in3days.setDate(in3days.getDate() + 3);
-
-    const expiringSoon = await this.subRepo.find({
+    const endingSoon = await this.subRepo.find({
       where: {
         status:                SubscriptionStatus.ACTIVE,
-        autoRenew:             false,
-        currentPeriodEnd:      LessThanOrEqual(in3days),
+        currentPeriodEnd:      Between(now, in3days),
         renewalReminderSentAt: IsNull(),
       },
       relations: ['user'],
     });
 
-    for (const sub of expiringSoon) {
+    // Only a Stripe plan with auto-renew on actually renews; everything else is about to expire.
+    const willRenew = (s: Subscription) => !!s.stripeSubscriptionId && s.autoRenew && !s.cancelAtPeriodEnd;
+
+    for (const sub of endingSoon.filter((s) => !willRenew(s))) {
+      const planName = PLAN_MAP.get(sub.planId)?.name ?? sub.planId;
       this.events.emit(NOTIFY.SUBSCRIPTION_EXPIRING_SOON, {
         userId:         sub.userId,
         recipientEmail: sub.user.email,
         type:           NotificationType.SUBSCRIPTION_EXPIRING_SOON,
-        title:          'Your subscription expires soon',
-        body:           `Your ${PLAN_MAP.get(sub.planId)?.name ?? sub.planId} plan expires on ${sub.currentPeriodEnd.toDateString()}. Enable auto-renew or re-subscribe to keep your errands active.`,
-        metadata:       { planId: sub.planId, expiresAt: sub.currentPeriodEnd },
+        title:          `Your ${planName} plan ends on ${this.fmtDate(sub.currentPeriodEnd)}`,
+        body:           `Your ${planName} plan ends on ${this.fmtDate(sub.currentPeriodEnd)}. To keep booking errands without a break, renew your plan from your dashboard — or pause it there if you need time off.`,
+        metadata:       { planId: sub.planId, expiresAt: sub.currentPeriodEnd, actionUrl: this.dashboardUrl('/subscription'), actionLabel: 'Renew or manage plan' },
       });
       await this.subRepo.update(sub.id, { renewalReminderSentAt: new Date() });
+      this.logger.log(`[${sub.user.email}] expiry reminder sent — ${planName} ends ${sub.currentPeriodEnd.toISOString()}`);
     }
 
-    // ── Renewal reminder (auto-renew ON, renews within 3 days) ────
-    // Sends exactly once per cycle — won't fire again until the period rolls over.
-    const renewingSoon = await this.subRepo.find({
-      where: {
-        status:                SubscriptionStatus.ACTIVE,
-        autoRenew:             true,
-        cancelAtPeriodEnd:     false,
-        currentPeriodEnd:      LessThanOrEqual(in3days),
-        renewalReminderSentAt: IsNull(),
-      },
-      relations: ['user'],
-    });
-
+    const renewingSoon = endingSoon.filter(willRenew);
     for (const sub of renewingSoon) {
       const plan         = PLAN_MAP.get(sub.planId);
       const planName     = plan?.name ?? sub.planId;
