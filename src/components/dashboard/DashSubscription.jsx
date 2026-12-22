@@ -8,6 +8,7 @@ import { getPlan } from '@/lib/auth';
 import { PLANS, planPrice, yearlySavings } from '@/lib/plans';
 import { api } from '@/lib/api';
 import { Card, CardTitle } from './DashUI';
+import { openBillingPortal } from './DashCards';
 
 const ICON_MAP = { Briefcase: Icons.Briefcase, Heart: Icons.Heart, Building: Icons.Building };
 
@@ -432,6 +433,26 @@ export default function DashSubscription() {
             </div>
           )}
 
+          {/* Card declined on renewal — Stripe retries automatically */}
+          {sub.status === 'past_due' && (
+            <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mb-3 flex items-start gap-3">
+              <span className="text-amber-500 mt-0.5">!</span>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-amber-800">Payment didn&apos;t go through</p>
+                <p className="text-xs text-amber-700 mt-0.5">
+                  We couldn&apos;t charge your card for this renewal. Update your card and we&apos;ll retry automatically.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openBillingPortal(notify)}
+                className="shrink-0 px-3 py-1.5 rounded-lg bg-amber-500 text-white text-xs font-semibold hover:bg-amber-600 transition"
+              >
+                Update card
+              </button>
+            </div>
+          )}
+
           {/* Paused banner */}
           {sub.status === 'paused' && (
             <div className="bg-sky-50 border border-sky-200 rounded-xl px-4 py-3 mb-3 flex items-start gap-3">
@@ -475,6 +496,16 @@ export default function DashSubscription() {
               className="w-full py-2.5 rounded-xl border border-red-200 text-red-500 text-sm font-medium hover:bg-red-50 transition"
             >
               Cancel subscription
+            </button>
+          )}
+
+          {sub.stripeSubscriptionId && (
+            <button
+              type="button"
+              onClick={() => openBillingPortal(notify)}
+              className="mt-2 w-full py-2.5 rounded-xl border border-navy/12 text-navy/70 text-sm font-medium hover:bg-navy/5 transition"
+            >
+              Manage card &amp; invoices
             </button>
           )}
         </Card>

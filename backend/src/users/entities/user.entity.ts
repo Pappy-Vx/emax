@@ -49,4 +49,8 @@ export class User extends BaseEntity {
 
   @Column({ type: 'boolean', default: false })
   isGoogleAuth: boolean;
+
+  // Stripe customer that owns this user's saved cards, subscriptions and invoices
+  @Column({ type: 'varchar', nullable: true })
+  stripeCustomerId: string | null;
 }

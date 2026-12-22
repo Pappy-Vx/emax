@@ -1,41 +1,44 @@
 import { BLOG_POSTS, SITE_URL } from '@/data/blog-posts';
 import { ALL_SERVICE_SLUGS } from '@/data/services-data';
 
+// Bump when page content actually changes — a lastmod that always says "now" is ignored by Google.
+const PAGES_UPDATED = new Date('2026-12-21');
+
 export default function sitemap() {
   const staticRoutes = [
     {
       url: SITE_URL,
-      lastModified: new Date(),
+      lastModified: PAGES_UPDATED,
       changeFrequency: 'weekly',
       priority: 1.0,
     },
     {
       url: `${SITE_URL}/services`,
-      lastModified: new Date(),
+      lastModified: PAGES_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.95,
     },
     {
       url: `${SITE_URL}/blog`,
-      lastModified: new Date(),
+      lastModified: PAGES_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.9,
     },
     {
       url: `${SITE_URL}/contact`,
-      lastModified: new Date(),
+      lastModified: PAGES_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.85,
     },
     {
       url: `${SITE_URL}/faq`,
-      lastModified: new Date(),
+      lastModified: PAGES_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.75,
     },
     {
       url: `${SITE_URL}/pricing`,
-      lastModified: new Date(),
+      lastModified: PAGES_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.9,
     },
@@ -43,7 +46,7 @@ export default function sitemap() {
 
   const serviceDetailRoutes = ALL_SERVICE_SLUGS.map((slug) => ({
     url: `${SITE_URL}/services/${slug}`,
-    lastModified: new Date(),
+    lastModified: PAGES_UPDATED,
     changeFrequency: 'monthly',
     priority: 0.88,
   }));

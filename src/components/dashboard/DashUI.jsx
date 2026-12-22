@@ -98,60 +98,6 @@ export function Field({ label, children, hint }) {
   );
 }
 
-// ── Card brand helpers ───────────────────────────────────────────
-export const cardBrand = (n) => {
-  if (/^4/.test(n)) return 'Visa';
-  if (/^5[1-5]/.test(n)) return 'Mastercard';
-  if (/^3[47]/.test(n)) return 'Amex';
-  if (/^6/.test(n)) return 'Discover';
-  return '';
-};
-export const fmtCard = (v) => v.replace(/\D/g, '').slice(0, 16).replace(/(.{4})/g, '$1 ').trim();
-export const fmtExp = (v) => {
-  const d = v.replace(/\D/g, '').slice(0, 4);
-  return d.length > 2 ? d.slice(0, 2) + ' / ' + d.slice(2) : d;
-};
-
-// ── ApplePayButton ───────────────────────────────────────────────
-export function ApplePayButton({ onClick, disabled = false }) {
-  return (
-    <button
-      onClick={onClick}
-      type="button"
-      disabled={disabled}
-      className="w-full flex items-center justify-center gap-2 h-12 rounded-xl bg-black text-white font-semibold text-[15px] hover:bg-neutral-900 transition disabled:opacity-60"
-      style={{ letterSpacing: '-0.01em' }}
-    >
-      {/* Apple logo */}
-      <svg width="15" height="18" viewBox="0 0 814 1000" fill="white" xmlns="http://www.w3.org/2000/svg">
-        <path d="M788.1 340.9c-5.8 4.5-108.2 62.2-108.2 190.5 0 148.4 130.3 200.9 134.2 202.2-.6 3.2-20.7 71.9-68.7 141.9-42.8 61.6-87.5 123.1-155.5 123.1s-85.5-39.5-164-39.5c-76 0-103.7 40.8-165.9 40.8s-105-57.8-155.5-127.4C46 420.2 0 298.6 0 234c0-198.4 130.3-303.3 258.6-303.3 66.9 0 122.7 44.2 164 44.2 39.5 0 101.7-47.8 177.8-47.8 29.9 0 122.1 3.2 183.8 96.9zm-246-66.5c-14.1-46.8-4.5-100.5 26.9-140.4 22.4-28.2 59-48.7 91-48.7 4.5 0 9 .6 13.5 1.3-2.6 49.3-25 95.5-55.2 127.5-21.7 23.1-57.2 44.2-76.2 60.3z"/>
-      </svg>
-      Pay
-    </button>
-  );
-}
-
-// ── GooglePayButton ──────────────────────────────────────────────
-export function GooglePayButton({ onClick, disabled = false }) {
-  return (
-    <button
-      onClick={onClick}
-      type="button"
-      disabled={disabled}
-      className="w-full flex items-center justify-center gap-2 h-12 rounded-xl bg-white border-2 border-neutral-200 text-neutral-800 font-semibold text-[15px] hover:bg-neutral-50 transition disabled:opacity-60"
-    >
-      {/* Google G mark */}
-      <svg width="18" height="18" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
-        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-        <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
-        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.18 1.48-4.97 2.29-8.16 2.29-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
-      </svg>
-      Pay
-    </button>
-  );
-}
-
 // ── Request Errand Modal ──────────────────────────────────────────
 const SERVICE_TYPES = Object.keys(SERVICE_ICON);
 const FREQ_OPTIONS = ['One time', 'Every week', 'Every 2 weeks', 'Every month'];

@@ -150,9 +150,16 @@ export const api = {
   },
 
   payment: {
-    /** POST /payment/process */
-    process: (dto) =>
-      apiFetch('/payment/process', { method: 'POST', body: dto, auth: true }),
+    /** POST /payment/checkout → { url } of the Stripe-hosted payment page */
+    checkout: (planId, billingCycle) =>
+      apiFetch('/payment/checkout', { method: 'POST', body: { planId, billingCycle }, auth: true }),
+
+    /** POST /payment/checkout/:sessionId/confirm → { planId, planName, type, amountCents } */
+    confirm: (sessionId) =>
+      apiFetch(`/payment/checkout/${encodeURIComponent(sessionId)}/confirm`, { method: 'POST', auth: true }),
+
+    /** POST /payment/portal → { url } of the Stripe billing portal (cards, invoices) */
+    portal: () => apiFetch('/payment/portal', { method: 'POST', auth: true }),
 
     /** GET /payment/history */
     history: () => apiFetch('/payment/history', { auth: true }),
@@ -182,20 +189,6 @@ export const api = {
 
     /** PATCH /subscription/resume — resume a paused subscription early */
     resume: () => apiFetch('/subscription/resume', { method: 'PATCH', auth: true }),
-  },
-
-  wallet: {
-    /** GET /wallet */
-    list: () => apiFetch('/wallet', { auth: true }),
-
-    /** POST /wallet — save a card, google_pay, or apple_pay */
-    save: (dto) => apiFetch('/wallet', { method: 'POST', body: dto, auth: true }),
-
-    /** PATCH /wallet/:id/default */
-    setDefault: (id) => apiFetch(`/wallet/${id}/default`, { method: 'PATCH', auth: true }),
-
-    /** DELETE /wallet/:id */
-    remove: (id) => apiFetch(`/wallet/${id}`, { method: 'DELETE', auth: true }),
   },
 
   plans: {

@@ -6,28 +6,10 @@ import Icons from '@/components/icons';
 import { PLANS, planPrice, yearlySavings } from '@/lib/plans';
 import { getSelectedPlan, setSelectedPlan, setPlan, getUser } from '@/lib/auth';
 import { api } from '@/lib/api';
-import { ApplePayButton, GooglePayButton, cardBrand, fmtCard, fmtExp } from '@/components/dashboard/DashUI';
-import { useGooglePay } from '@/lib/use-google-pay';
 import PaymentResultModal from '@/components/PaymentResultModal';
+import { track } from '@/lib/analytics';
 
 const ICON_MAP = { Briefcase: Icons.Briefcase, Heart: Icons.Heart, Building: Icons.Building };
-
-// ── Payment method selector ──────────────────────────────────────
-function MethodTab({ id, active, onClick, children }) {
-  return (
-    <button
-      type="button"
-      onClick={() => onClick(id)}
-      className={`flex-1 flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl border-2 transition-all text-xs font-semibold ${
-        active
-          ? 'border-gold bg-gold/5 text-navy'
-          : 'border-navy/10 bg-white text-navy/55 hover:border-navy/20 hover:text-navy'
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
 
 // ── Stripe card-brand pill icons ─────────────────────────────────
 function CardBrandLogos() {
@@ -73,8 +55,6 @@ export default function CheckoutPage() {
     () => paramPlanId || getSelectedPlan() || PLANS.find(p => p.id === 'family').id,
   );
   const [billingCycle, setBillingCycle] = useState(paramCycle || 'monthly');
-  const [payMethod, setPayMethod] = useState('card');
-  const [card, setCard] = useState({ name: '', number: '', exp: '', cvc: '' });
   const [state, setState] = useState('idle'); // idle | processing | done | failed
   const [err, setErr]   = useState('');
   const [failMsg, setFailMsg] = useState('');
@@ -105,12 +85,6 @@ export default function CheckoutPage() {
   const price     = session ? session.chargeCents / 100 : planPrice(plan.id, billingCycle);
   const creditCents = session?.creditCents ?? 0;
   const savings   = yearlySavings(plan.id);
-  const brand     = cardBrand(card.number);
-  const { ready: gpayReady, requestPayment: gpayRequest } = useGooglePay();
-
-  const setC = (k) => (e) => setCard((s) => ({ ...s, [k]: e.target.value }));
-  const setNumber = (e) => setCard((s) => ({ ...s, number: fmtCard(e.target.value) }));
-  const setExp = (e) => setCard((s) => ({ ...s, exp: fmtExp(e.target.value) }));
 
   const choosePlan = (id) => {
     setSelectedId_local(id);
@@ -124,6 +98,11 @@ export default function CheckoutPage() {
   };
 
   const handleSuccess = (planId) => {
+    track('purchase', {
+      currency: 'USD',
+      value:    price,
+      items:    [{ item_id: planId, item_name: plan.name, item_variant: isSingle ? 'single' : billingCycle, price, quantity: 1 }],
+    });
     setPlan(planId);
     setState('done');
   };
@@ -139,59 +118,26 @@ export default function CheckoutPage() {
     setState('failed');
   };
 
-  // ── Core charge dispatcher ───────────────────────────────────────
-  const processCharge = async (paymentPayload) => {
-    if (switchMode) {
-      // Session-based switch: planId and billingCycle come from the server-side session
-      const planIdToSwitch = session?.planId ?? selectedId;
-      const cycleToSwitch  = session?.billingCycle ?? billingCycle;
-      return api.subscription.switch(planIdToSwitch, cycleToSwitch);
-    }
-    return api.payment.process({ ...paymentPayload, planId: selectedId, billingCycle: isSingle ? 'monthly' : billingCycle });
-  };
-
-  // ── Card payment ─────────────────────────────────────────────────
-  const submitCard = async (e) => {
-    e.preventDefault();
+  // ── New purchase: hand off to Stripe's hosted page (card data never touches our servers) ──
+  const startCheckout = async () => {
     if (!guardUser()) return;
     setErr('');
     setState('processing');
     try {
-      await processCharge({
-        paymentMethod:  'card',
-        cardNumber:     card.number.replace(/\s/g, ''),
-        cardExpiry:     card.exp.replace(/\s/g, ''),
-        cardCvv:        card.cvc,
-        cardholderName: card.name,
-      });
-      handleSuccess(selectedId);
+      const { url } = await api.payment.checkout(selectedId, isSingle ? undefined : billingCycle);
+      window.location.assign(url);
     } catch (ex) {
       handleFailure(ex.message);
     }
   };
 
-  // ── Google Pay ────────────────────────────────────────────────────
-  const submitGooglePay = async () => {
+  // ── Plan switch: charged to the card already on file with Stripe ──
+  const confirmSwitch = async () => {
     if (!guardUser()) return;
     setErr('');
     setState('processing');
     try {
-      const token = await gpayRequest({ amountCents: price * 100 });
-      await processCharge({ paymentMethod: 'google_pay', paymentToken: token });
-      handleSuccess(selectedId);
-    } catch (ex) {
-      if (ex?.statusCode === 'CANCELED') { setState('idle'); return; }
-      handleFailure(ex.message ?? 'Google Pay failed. Please try another method.');
-    }
-  };
-
-  // ── Apple Pay (stub) ─────────────────────────────────────────────
-  const submitApplePay = async () => {
-    if (!guardUser()) return;
-    setErr('');
-    setState('processing');
-    try {
-      await processCharge({ paymentMethod: 'apple_pay', paymentToken: 'apple_pay_stub_token' });
+      await api.subscription.switch(session?.planId ?? selectedId, session?.billingCycle ?? billingCycle);
       handleSuccess(selectedId);
     } catch (ex) {
       handleFailure(ex.message);
@@ -418,129 +364,44 @@ export default function CheckoutPage() {
         <div>
           <h2 className="font-display font-bold text-navy text-xl mb-4">Payment</h2>
           <div className="bg-white rounded-2xl border border-navy/8 p-6 space-y-5">
-
-            {/* ── Method selector ── */}
-            <div>
-              <p className="text-xs font-semibold text-navy/55 uppercase tracking-[0.14em] mb-2">Payment method</p>
-              <div className="flex gap-2">
-                {/* Card / Stripe */}
-                <MethodTab id="card" active={payMethod === 'card'} onClick={setPayMethod}>
-                  <img src="/stripepay.png" alt="Stripe" className="h-5 w-auto object-contain" />
-                  Card
-                </MethodTab>
-
-                {/* Google Pay */}
-                <MethodTab id="google_pay" active={payMethod === 'google_pay'} onClick={setPayMethod}>
-                  <img src="/googlepay.png" alt="Google Pay" className="h-5 w-auto object-contain" />
-                  Google Pay
-                </MethodTab>
-
-                {/* Apple Pay */}
-                <MethodTab id="apple_pay" active={payMethod === 'apple_pay'} onClick={setPayMethod}>
-                  <img src="/applepay.png" alt="Apple Pay" className="h-5 w-auto object-contain" />
-                  Apple Pay
-                </MethodTab>
-              </div>
+            <div className="flex items-center justify-between">
+              <img src="/stripepay.png" alt="Stripe" className="h-6 w-auto object-contain opacity-70" />
+              <CardBrandLogos />
             </div>
 
-            {/* ── Card form ── */}
-            {payMethod === 'card' && (
-              <form onSubmit={submitCard} className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <img src="/stripepay.png" alt="Stripe" className="h-6 w-auto object-contain opacity-70" />
-                  <CardBrandLogos />
-                </div>
+            <p className="text-sm text-navy/60 leading-relaxed">
+              {switchMode
+                ? 'Your plan change is charged to the card you already have on file with Stripe.'
+                : 'You\u2019ll finish payment on Stripe\u2019s secure checkout page \u2014 pay by card, Google Pay or Apple Pay. eMax never sees or stores your card number.'}
+            </p>
 
-                <div>
-                  <label className="block text-xs font-semibold text-navy/55 uppercase tracking-[0.14em] mb-1.5">Name on card</label>
-                  <input type="text" placeholder="Jane Smith" value={card.name} onChange={setC('name')} required className="field" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-navy/55 uppercase tracking-[0.14em] mb-1.5">
-                    Card number
-                    {brand && <span className="ml-2 normal-case font-semibold text-navy/70">{brand}</span>}
-                  </label>
-                  <input
-                    type="text" inputMode="numeric" placeholder="0000 0000 0000 0000"
-                    value={card.number} onChange={setNumber} required maxLength={19}
-                    className="field font-mono tracking-widest"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-navy/55 uppercase tracking-[0.14em] mb-1.5">Expiry</label>
-                    <input type="text" inputMode="numeric" placeholder="MM / YY" value={card.exp} onChange={setExp} required maxLength={7} className="field" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-navy/55 uppercase tracking-[0.14em] mb-1.5">CVC</label>
-                    <input type="text" inputMode="numeric" placeholder="000" value={card.cvc} onChange={setC('cvc')} required maxLength={4} className="field" />
-                  </div>
-                </div>
+            {err && <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl px-4 py-3">{err}</div>}
 
-                {err && <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl px-4 py-3">{err}</div>}
+            <button
+              type="button"
+              onClick={switchMode ? confirmSwitch : startCheckout}
+              disabled={state === 'processing'}
+              className="w-full rounded-full py-3.5 bg-gold text-navy font-semibold hover:bg-gold-deep transition disabled:opacity-60 flex items-center justify-center gap-2"
+            >
+              {state === 'processing' ? (
+                <>
+                  <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                  {switchMode ? 'Switching plan\u2026' : 'Opening secure checkout\u2026'}
+                </>
+              ) : switchMode ? (
+                <>Confirm switch · ${price.toFixed(2)}</>
+              ) : (
+                <>Continue to secure payment · ${price.toFixed(2)}{isSingle ? '' : billingCycle === 'yearly' ? '/yr' : '/mo'}</>
+              )}
+            </button>
 
-                <button
-                  type="submit"
-                  disabled={state === 'processing'}
-                  className="w-full rounded-full py-3.5 bg-gold text-navy font-semibold hover:bg-gold-deep transition disabled:opacity-60 flex items-center justify-center gap-2"
-                >
-                  {state === 'processing' ? (
-                    <>
-                      <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                      </svg>
-                      Processing…
-                    </>
-                  ) : (
-                    <>{switchMode ? 'Switch plan' : 'Subscribe'} · ${price.toFixed(2)}{isSingle ? '' : billingCycle === 'yearly' ? '/yr' : '/mo'}</>
-                  )}
-                </button>
-
-                <div className="flex items-center justify-center gap-1.5 text-xs text-navy/40">
-                  <Icons.Check size={14} stroke={2} className="text-navy/30" />
-                  SSL encrypted · Stripe secured
-                </div>
-              </form>
-            )}
-
-            {/* ── Google Pay ── */}
-            {payMethod === 'google_pay' && (
-              <div className="space-y-3">
-                {err && <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl px-4 py-3">{err}</div>}
-                {gpayReady ? (
-                  <>
-                    <GooglePayButton
-                      onClick={submitGooglePay}
-                      disabled={state === 'processing'}
-                    />
-                    <p className="text-xs text-center text-navy/40">
-                      {state === 'processing' ? 'Processing…' : 'A payment sheet will open to confirm.'}
-                    </p>
-                  </>
-                ) : (
-                  <div className="py-6 text-center text-sm text-navy/50 bg-navy/3 rounded-xl">
-                    Google Pay is not available on this device or browser.
-                    <br />
-                    <span className="text-xs text-navy/40">Try Chrome on Android or desktop.</span>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* ── Apple Pay ── */}
-            {payMethod === 'apple_pay' && (
-              <div className="space-y-3">
-                {err && <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl px-4 py-3">{err}</div>}
-                <ApplePayButton
-                  onClick={submitApplePay}
-                  disabled={state === 'processing'}
-                />
-                <p className="text-xs text-center text-navy/40">
-                  {state === 'processing' ? 'Processing…' : 'Confirm via Touch ID or Face ID.'}
-                </p>
-              </div>
-            )}
+            <div className="flex items-center justify-center gap-1.5 text-xs text-navy/40">
+              <Icons.Check size={14} stroke={2} className="text-navy/30" />
+              SSL encrypted · Payments processed by Stripe
+            </div>
           </div>
         </div>
       </div>

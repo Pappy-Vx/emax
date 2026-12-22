@@ -6,7 +6,8 @@ import { GlobalExceptionFilter } from './common/filters/http-exception.filter';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // rawBody: Stripe webhook signatures are verified against the exact request bytes
+  const app = await NestFactory.create(AppModule, { rawBody: true });
 
   // Global prefix — all routes are /api/v1/...
   app.setGlobalPrefix('api/v1');

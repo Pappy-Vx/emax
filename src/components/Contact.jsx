@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Image from 'next/image';
 import { useReveal, GoldButton, OutlineButton, PHONE, TEL, SMS } from './shared';
 import Icons from './icons';
+import { track } from '@/lib/analytics';
 
 const SERVICES = [
   'Pharmacy Pickup',
@@ -63,6 +64,7 @@ export default function Contact() {
         body: JSON.stringify(form),
       });
       if (!res.ok) throw new Error();
+      track('generate_lead', { form: 'contact', service: form.service });
       setSubmitted(true);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch {

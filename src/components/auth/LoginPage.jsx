@@ -6,6 +6,7 @@ import Icons from '@/components/icons';
 import { signIn, signUp, verifyOtp, resendOtp } from '@/lib/auth';
 import { api } from '@/lib/api';
 import BeeLoader from '@/components/ui/BeeLoader';
+import { track } from '@/lib/analytics';
 
 // ── OTP screen ────────────────────────────────────────────────────
 function OtpScreen({ email, onVerify, onBack }) {
@@ -155,6 +156,7 @@ export default function LoginPage() {
 
   const handleOtpVerify = async (otp) => {
     const res = await verifyOtp(otpEmail, otp);
+    if (mode !== 'login') track('sign_up', { method: 'email' });
     afterLogin(res.user);
   };
 

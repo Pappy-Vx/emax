@@ -6,7 +6,7 @@ import Footer from './Footer';
 import FloatingWhatsapp from './FloatingWhatsapp';
 import HalloweenPromo from './HalloweenPromo';
 
-const NO_CHROME = ['/login', '/checkout', '/auth/google'];
+const NO_CHROME = ['/login', '/checkout', '/checkout/success', '/auth/google'];
 
 export default function ConditionalLayout({ children }) {
   const pathname = usePathname();

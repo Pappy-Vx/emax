@@ -23,14 +23,22 @@ export class CheckoutService {
     const billingCycle = dto.billingCycle ?? 'monthly';
     let chargeCents: number;
     let creditCents = 0;
+    let type = dto.type;
 
-    if (dto.type === 'single_errand') {
+    // A subscription from before Stripe has no saved card to charge, so "switching" means
+    // buying the new plan through Stripe Checkout (which replaces the old subscription).
+    if (type === 'plan_switch') {
+      const current = await this.subscriptionService.findActive(userId);
+      if (current && !current.stripeSubscriptionId) type = 'new_subscription';
+    }
+
+    if (type === 'single_errand') {
       chargeCents = Math.round(plan.price * 100);
-    } else if (dto.type === 'new_subscription') {
+    } else if (type === 'new_subscription') {
       chargeCents = billingCycle === 'yearly'
         ? Math.round(plan.yearlyPrice * 100)
         : Math.round(plan.price * 100);
-    } else if (dto.type === 'plan_switch') {
+    } else if (type === 'plan_switch') {
       // previewSwitch validates upgrade rules and calculates proration
       const preview = await this.subscriptionService.previewSwitch(userId, {
         planId: dto.planId,
@@ -48,7 +56,7 @@ export class CheckoutService {
     return this.repo.save(
       this.repo.create({
         userId,
-        type:         dto.type,
+        type,
         planId:       dto.planId,
         billingCycle,
         chargeCents,

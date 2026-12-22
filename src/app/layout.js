@@ -1,6 +1,7 @@
 ﻿import localFont from 'next/font/local';
 import Script from 'next/script';
 import ConditionalLayout from '@/components/ConditionalLayout';
+import AnalyticsEvents from '@/components/AnalyticsEvents';
 import './globals.css';
 
 const GA_ID = 'G-2FSLJD8ZGK'; // Replace with your GA4 Measurement ID
@@ -152,6 +153,7 @@ export default function RootLayout({ children }) {
         <ConditionalLayout>
           {children}
         </ConditionalLayout>
+        <AnalyticsEvents />
         <Script
           src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`}
           strategy="afterInteractive"

@@ -137,6 +137,45 @@ export const SERVICES_DATA = {
     ],
   },
 
+  'grocery-delivery': {
+    slug: 'grocery-delivery',
+    name: 'Grocery Pickup & Delivery',
+    headline: 'Grocery Pickup & Delivery in Columbus, Indiana — No Subscription',
+    tagline: 'Your groceries, picked up and brought home. Pay per run.',
+    heroDesc: 'eMax Errands picks up your groceries in Columbus, Indiana — a curbside order you\'ve already placed, or a list you send us — and delivers them to your door. No app, no membership. Book a single run for $19.99, or save with a monthly plan.',
+    metaTitle: 'Grocery Pickup & Delivery Columbus, IN | No Subscription | eMax',
+    metaDesc: 'Grocery pickup and delivery in Columbus, Indiana with no membership needed. We collect your curbside order or shop your list and bring it home. $19.99 per run. Call or text (812) 565-9585.',
+    keywords: ['grocery delivery Columbus Indiana', 'grocery pickup service Columbus IN', 'grocery delivery without subscription Columbus', 'grocery pick up service near me Columbus Indiana', 'curbside grocery pickup service Columbus', 'grocery delivery for seniors Columbus Indiana'],
+    whatIs: 'Our grocery service takes the store run off your list. If you\'ve placed a curbside or online pickup order at Kroger, Walmart or another Columbus store, we collect it and bring it to your door. Prefer not to order online? Text us your list and we\'ll shop it for you. There\'s no membership and no app: book one run whenever you need it, or choose a monthly plan if you\'d like regular help. The service fee covers the errand; the groceries themselves are paid separately, and we\'ll confirm how you\'d like to pay when you book.',
+    facts: [
+      { label: 'Price', value: '$19.99 per run · no subscription' },
+      { label: 'Options', value: 'Curbside order pickup or shop-your-list' },
+      { label: 'Booking', value: 'Call or text (812) 565-9585' },
+    ],
+    comparison: {
+      columns: ['eMax Errands', 'Grocery delivery apps', 'Doing it yourself'],
+      rows: [
+        { label: 'Membership needed', values: ['No — pay per run', 'Often for lower fees', 'No'] },
+        { label: 'Who shops', values: ['A local eMax runner', 'Whoever accepts the order', 'You'] },
+        { label: 'How you book', values: ['Call, text or online', 'App account', '—'] },
+        { label: 'Extra stops in the same run', values: ['Yes — pharmacy, post office, returns', 'Groceries only', 'Your time and gas'] },
+        { label: 'Good for seniors without a smartphone', values: ['Yes — just call', 'Needs an app', '—'] },
+      ],
+    },
+    howItWorks: [
+      { n: '1', title: 'Send Your Order or List', desc: 'Text (812) 565-9585 with your store and pickup order, or your shopping list and delivery address.' },
+      { n: '2', title: 'We Pick Up or Shop',      desc: 'We collect your curbside order or shop your list, and check in by text if an item is out of stock.' },
+      { n: '3', title: 'Delivered to Your Door',  desc: 'We bring everything home and text you as soon as it\'s at your door.' },
+    ],
+    faqs: [
+      { q: 'Can I get groceries delivered in Columbus, Indiana without a subscription?', a: 'Yes. eMax Errands offers grocery pickup and delivery in Columbus, Indiana with no membership. A single run is $19.99, booked by call or text at (812) 565-9585. Monthly plans are optional if you want regular help at a lower per-errand price.' },
+      { q: 'Can you pick up my curbside grocery order?', a: 'Yes. Place your pickup order with the store as usual, then text us the store, pickup time and order name. We collect it and deliver it to your home.' },
+      { q: 'Can you shop my grocery list for me?', a: 'Yes. Text us your list and the store you prefer. We shop it, check with you by text if anything is unavailable, and deliver it the same day.' },
+      { q: 'How do I pay for the groceries themselves?', a: 'The $19.99 covers the errand. Groceries are paid separately — usually through your own curbside order, or we\'ll agree how you\'d like to pay when you book a shop-your-list run.' },
+      { q: 'Do you deliver groceries for seniors?', a: 'Yes. Many of our grocery customers are seniors and caregivers. No app or smartphone is needed — just call (812) 565-9585 and a real person will take your order.' },
+    ],
+  },
+
   'store-returns': {
     slug: 'store-returns',
     name: 'Store Returns',
@@ -169,12 +208,12 @@ export const SERVICES_DATA = {
   'mobile-notary': {
     slug: 'mobile-notary',
     name: 'Mobile Notary',
-    headline: 'Mobile Notary Service in Columbus, Indiana',
+    headline: 'Mobile Notary Public in Columbus, Indiana — We Come to You',
     tagline: 'We come to you — home, office, or anywhere convenient.',
     heroDesc: 'Need a loan document, real estate closing, power of attorney, or any other document notarized? eMax Errands sends a commissioned notary public to your home, office, or a convenient meeting spot in Columbus, Indiana. No trip to the bank, no waiting rooms.',
-    metaTitle: 'Mobile Notary Service Columbus Indiana | eMax Errands & More',
-    metaDesc: 'Mobile notary service in Columbus, Indiana. eMax sends a commissioned notary to your home, office, or a meeting spot for loan documents, real estate closings, powers of attorney and more. Call (812) 565-9585.',
-    keywords: ['mobile notary Columbus Indiana', 'notary public Columbus Indiana', 'loan document notary Columbus Indiana', 'mobile notary service Indiana', 'notary signing agent Columbus Indiana', 'real estate closing notary Columbus Indiana'],
+    metaTitle: 'Mobile Notary Public Columbus, IN | We Come to You | eMax Errands',
+    metaDesc: 'Need a notary in Columbus, Indiana? Our commissioned mobile notary comes to your home, office, hospital or a meeting spot, often same or next day. Loan signings, POA, affidavits & more. Call or text (812) 565-9585.',
+    keywords: ['notary Columbus Indiana', 'notary public Columbus Indiana', 'mobile notary Columbus Indiana', 'notary near me Columbus IN', 'traveling notary Columbus Indiana', 'notary that comes to your home Columbus', 'loan document notary Columbus Indiana', 'notary signing agent Columbus Indiana'],
     whatIs: 'Our mobile notary service brings a commissioned notary public directly to you in Columbus, Indiana and surrounding Bartholomew County. Whether you need a loan package signed and notarized, a power of attorney witnessed, a real estate closing document executed, or any other notarized paperwork completed, we come to your location at a time that works for you — no bank appointment, no office visit required.',
     facts: [
       { label: 'Documents covered', value: 'Loans, POA, real estate & more' },
@@ -187,6 +226,8 @@ export const SERVICES_DATA = {
       { n: '3', title: 'Signed, Sealed, Done',  desc: 'We notarize your documents, witness signatures as needed, and you\'re done. No trip, no wait, no hassle.' },
     ],
     faqs: [
+      { q: 'Where can I get something notarized in Columbus, Indiana?', a: 'You don\'t have to go anywhere. eMax Errands sends a commissioned mobile notary public to your home, office, hospital or a convenient meeting spot anywhere in Columbus, Indiana and Bartholomew County. Call or text (812) 565-9585 to book.' },
+      { q: 'What do I need to bring to get a document notarized?', a: 'Every signer needs a valid, unexpired government-issued photo ID (such as a driver\'s license or passport) and must be present in person. Leave the document unsigned until the notary is with you, and have all of its pages ready.' },
       { q: 'What is a mobile notary and how does it work?', a: 'A mobile notary is a commissioned notary public who travels to your location to notarize documents. Instead of you going to a bank or office, we come to your home, workplace, hospital, or any agreed meeting spot in Columbus, Indiana.' },
       { q: 'What documents can a mobile notary notarize?', a: 'Loan packages, real estate closing documents, powers of attorney, wills and trusts, affidavits, title transfers, medical directives, and most other documents requiring a notarial act. Contact us at (812) 565-9585 to confirm your specific document.' },
       { q: 'Can you notarize loan documents in Columbus Indiana?', a: 'Yes. Loan document signings are one of our most common mobile notary requests in Columbus, Indiana. We coordinate with your lender or title company and come to you with everything needed to complete the signing.' },

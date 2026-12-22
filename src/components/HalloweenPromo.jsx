@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 
-const SESSION_KEY = 'emax_halloween_promo_seen';
+const SESSION_KEY = 'emax_december_promo_seen';
 
 export default function HalloweenPromo() {
   const [visible, setVisible] = useState(false);
@@ -26,7 +26,7 @@ export default function HalloweenPromo() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Halloween promotion"
+      aria-label="December promotion"
       className="fixed inset-0 z-[9999] flex items-center justify-center p-4"
     >
       {/* Backdrop */}
@@ -52,8 +52,8 @@ export default function HalloweenPromo() {
         {/* Image fills the card */}
         <div className="rounded-2xl overflow-hidden shadow-2xl">
           <Image
-            src="/emax-hallowen-promo.jpeg"
-            alt="eMax Errands Halloween promotion"
+            src="/emax-december-promo.jpeg"
+            alt="eMax Errands December promotion"
             width={480}
             height={600}
             className="w-full h-auto object-cover block"
